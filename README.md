@@ -2,7 +2,7 @@
 
 一个以 **Expression Card + Personal Expression Graph** 为核心的微信小程序，帮助用户持续收藏、整理、关联和复习英语表达。
 
-当前已完成 Phase 2：前端使用 Taro + React + TypeScript，后端使用 FastAPI + PostgreSQL，Card、Meaning、Example、无向 Relation Graph 与访问次数均已实现真实持久化。Dictionary 和 AI 目前仍使用 Mock，将在 Phase 3 接入真实服务。
+当前已完成 Phase 2：前端使用 Taro + React + TypeScript，后端使用 FastAPI + PostgreSQL，Card、Meaning、Example、无向 Relation Graph、复习和搜索均已实现真实持久化。Phase 3 已接入词典和 AI 后端 Provider，配置凭据后即可调用真实服务。
 
 ## 当前状态
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Phase 1 | Taro + React + TypeScript + Mock Data | 已完成 |
 | Phase 2 | FastAPI + PostgreSQL + 真 CRUD + Relation Graph | 已完成 |
-| Phase 3 | Free Dictionary API + 豆包 AI | 待开发 |
+| Phase 3 | Free Dictionary API + 豆包 AI | 进行中 |
 | Phase 4 | 微信登录 + 腾讯云部署 + HTTPS | 待开发 |
 
 ## 核心能力

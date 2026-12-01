@@ -27,10 +27,14 @@ python -m uvicorn app.main:app --reload
 - `POST /expressions/{id}/visits`：幂等访问计数
 - `POST /expressions/{id}/review`：保存复习结果并安排下次复习
 - `GET /search?q=`：搜索表达、释义、例句、个人理解和笔记
+- `GET /dictionary/{expression}`：通过后端代理查询 Free Dictionary API
+- `POST /ai/explain`、`POST /ai/association`、`POST /ai/compare`：通过豆包 Provider 调用 AI
 - Relation Edge 与 Relation Label CRUD
 - Relation Label 支持用户备注
 - `GET /graph`：游标分页全局图，包括分页边界邻居和未收藏端点
 - `GET /graph/{expressionId}?hops=1|2`：一跳或两跳局部图，包括未收藏端点
+
+Phase 3 Provider 配置位于 `backend/.env`，字段模板见 `backend/.env.example`。`DOUBAO_API_KEY` 和 `DOUBAO_MODEL` 缺失时，AI 接口返回配置错误，不会把密钥暴露给小程序。
 
 错误响应固定包含 `code`、`message`、`details` 和 `requestId`；响应字段使用 camelCase，数据库字段使用 snake_case，时间使用带时区 ISO 8601。
 

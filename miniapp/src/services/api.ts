@@ -1,5 +1,5 @@
 import Taro from '@tarojs/taro';
-import type { ExpressionCard, ExpressionSort, RelationType } from '@/types';
+import type { DictionaryEntry, ExpressionCard, ExpressionSort, RelationType } from '@/types';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -67,6 +67,9 @@ export interface GraphResponseDto {
   hasMore: boolean;
 }
 
+export interface AiExplainDto { summary: string; usage: string; memoryTip: string; }
+export interface AiSuggestionDto { expression: string; relation: RelationType; reason: string; }
+
 export class ApiError extends Error {
   statusCode: number;
   requestId?: string;
@@ -111,6 +114,10 @@ export const coreApi = {
   ),
   getExpression: (id: string) => request<ExpressionCard>(`/expressions/${id}`),
   search: (text: string) => request<SearchResponse>(`/search${queryString({ q: text })}`),
+  dictionary: (expression: string) => request<DictionaryEntry>(`/dictionary/${encodeURIComponent(expression)}`),
+  aiExplain: (expression: string) => request<AiExplainDto>('/ai/explain', { method: 'POST', data: { expression } }),
+  aiAssociation: (expression: string) => request<{ items: AiSuggestionDto[] }>('/ai/association', { method: 'POST', data: { expression } }),
+  aiCompare: (left: string, right: string) => request<{ result: string }>('/ai/compare', { method: 'POST', data: { left, right } }),
   createExpression: (text: string) => request<ExpressionCard>('/expressions', { method: 'POST', data: { text } }),
   updateExpression: (card: ExpressionCard) => request<ExpressionCard>(`/expressions/${card.id}`, {
     method: 'PUT',

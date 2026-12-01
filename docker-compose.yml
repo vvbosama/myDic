@@ -23,6 +23,11 @@ services:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-expression}:${POSTGRES_PASSWORD:-expression}@db:5432/${POSTGRES_DB:-expression_network}
       DEV_USER_ID: ${DEV_USER_ID:-00000000-0000-0000-0000-000000000001}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:10086,http://127.0.0.1:10086}
+      DICTIONARY_API_BASE_URL: ${DICTIONARY_API_BASE_URL:-https://api.dictionaryapi.dev/api/v2/entries/en}
+      PROVIDER_TIMEOUT_SECONDS: ${PROVIDER_TIMEOUT_SECONDS:-12}
+      DOUBAO_API_BASE_URL: ${DOUBAO_API_BASE_URL:-https://ark.cn-beijing.volces.com/api/v3}
+      DOUBAO_API_KEY: ${DOUBAO_API_KEY:-}
+      DOUBAO_MODEL: ${DOUBAO_MODEL:-}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:

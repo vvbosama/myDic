@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://expression:expression@localhost:5432/expression_network"
     dev_user_id: UUID = UUID("00000000-0000-0000-0000-000000000001")
     cors_origins: str = "http://localhost:10086,http://127.0.0.1:10086"
+    dictionary_api_base_url: str = "https://api.dictionaryapi.dev/api/v2/entries/en"
+    provider_timeout_seconds: float = 12.0
+    doubao_api_base_url: str = "https://ark.cn-beijing.volces.com/api/v3"
+    doubao_api_key: str | None = None
+    doubao_model: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

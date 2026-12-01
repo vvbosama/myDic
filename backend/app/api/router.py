@@ -28,12 +28,19 @@ from app.schemas import (
     SearchResponse,
     ReviewCreate,
     ReviewResponse,
+    AiAssociationResponse,
+    AiCompareResponse,
+    AiExplainResponse,
+    AiExpressionRequest,
+    AiCompareRequest,
+    DictionaryEntry,
     VisitCreate,
     VisitResponse,
 )
 from app.services import expressions as expression_service
 from app.services import graph as graph_service
 from app.services import relations as relation_service
+from app.services import providers as provider_service
 from app.services.text import normalize_expression
 
 
@@ -147,6 +154,26 @@ async def search_expression(
         expression=ExpressionRead.model_validate(expression) if expression else None,
         items=[ExpressionRead.model_validate(item) for item in items],
     )
+
+
+@router.get("/dictionary/{expression}", response_model=DictionaryEntry)
+async def dictionary_lookup(expression: str) -> DictionaryEntry:
+    return await provider_service.lookup_dictionary(expression)
+
+
+@router.post("/ai/explain", response_model=AiExplainResponse)
+async def ai_explain(payload: AiExpressionRequest) -> AiExplainResponse:
+    return await provider_service.explain_expression(payload.expression.strip())
+
+
+@router.post("/ai/association", response_model=AiAssociationResponse)
+async def ai_association(payload: AiExpressionRequest) -> AiAssociationResponse:
+    return await provider_service.suggest_relations(payload.expression.strip())
+
+
+@router.post("/ai/compare", response_model=AiCompareResponse)
+async def ai_compare(payload: AiCompareRequest) -> AiCompareResponse:
+    return await provider_service.compare_expressions(payload.left.strip(), payload.right.strip())
 
 
 async def _owned_meaning(session: SessionDep, user_id: UUID, meaning_id: UUID) -> Meaning:

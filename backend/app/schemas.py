@@ -270,3 +270,50 @@ class ErrorBody(ApiModel):
     message: str
     details: dict | list | None = None
     request_id: str | None = None
+
+
+class DictionarySense(ApiModel):
+    definition: str
+    examples: list[str] = Field(default_factory=list)
+
+
+class DictionaryPartOfSpeech(ApiModel):
+    type: str
+    senses: list[DictionarySense]
+
+
+class DictionaryEntry(ApiModel):
+    expression: str
+    phonetic: str = ""
+    audio: str | None = None
+    parts_of_speech: list[DictionaryPartOfSpeech] = Field(default_factory=list)
+    found: bool
+
+
+class AiExplainResponse(ApiModel):
+    summary: str
+    usage: str
+    memory_tip: str
+
+
+class AiSuggestionRead(ApiModel):
+    expression: str
+    relation: RelationType
+    reason: str
+
+
+class AiAssociationResponse(ApiModel):
+    items: list[AiSuggestionRead]
+
+
+class AiCompareResponse(ApiModel):
+    result: str
+
+
+class AiExpressionRequest(ApiModel):
+    expression: str = Field(min_length=1, max_length=255)
+
+
+class AiCompareRequest(ApiModel):
+    left: str = Field(min_length=1, max_length=255)
+    right: str = Field(min_length=1, max_length=255)
