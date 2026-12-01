@@ -24,6 +24,7 @@
 .suggestion-item { display: flex; justify-content: space-between; padding: 18px 0; border-top: 1px solid #ece8df; }
 .suggestion-item__text { display: block; color: #242c27; font-size: 27px; font-weight: 600; }
 .suggestion-item__reason { display: block; color: #86847c; font-size: 21px; margin-top: 6px; }
+.suggestion-item__relation-picker { display: block; color: #1d5b54; font-size: 20px; margin-top: 8px; }
 .suggestion-item__status { color: #a26b36; font-size: 21px; }
 .suggestion-item__right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .suggestion-item__add { color: #1d5b54; font-size: 21px; }
