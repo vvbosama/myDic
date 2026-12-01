@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 import httpx
@@ -33,7 +34,7 @@ async def lookup_dictionary(expression: str) -> DictionaryEntry:
     except httpx.HTTPError as exc:
         raise _provider_error("词典服务暂时不可用，请稍后重试") from exc
     if response.status_code == 404:
-        return DictionaryEntry(expression=clean, found=False)
+        return DictionaryEntry(expression=clean, found=False, queried_at=datetime.now(timezone.utc))
     if response.status_code >= 400:
         raise _provider_error("词典服务返回错误，请稍后重试")
     try:
@@ -50,7 +51,7 @@ async def lookup_dictionary(expression: str) -> DictionaryEntry:
             ]
             if senses:
                 parts.append(DictionaryPartOfSpeech(type=meaning.get("partOfSpeech") or "unknown", senses=senses))
-        return DictionaryEntry(expression=first.get("word") or clean, phonetic=phonetic, audio=audio, parts_of_speech=parts, found=bool(parts))
+        return DictionaryEntry(expression=first.get("word") or clean, phonetic=phonetic, audio=audio, parts_of_speech=parts, found=bool(parts), queried_at=datetime.now(timezone.utc))
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         raise _provider_error("词典返回格式无法识别，请稍后重试") from exc
 

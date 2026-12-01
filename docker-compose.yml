@@ -28,6 +28,7 @@ services:
       DOUBAO_API_BASE_URL: ${DOUBAO_API_BASE_URL:-https://ark.cn-beijing.volces.com/api/v3}
       DOUBAO_API_KEY: ${DOUBAO_API_KEY:-}
       DOUBAO_MODEL: ${DOUBAO_MODEL:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-30}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:

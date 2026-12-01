@@ -1,12 +1,12 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.dependencies import CurrentUserDep, SessionDep
-from app.models import Example, Expression, Meaning
+from app.models import AiSuggestion, Example, Expression, Meaning
 from app.schemas import (
     ExampleCreate,
     ExampleRead,
@@ -33,6 +33,8 @@ from app.schemas import (
     AiExplainResponse,
     AiExpressionRequest,
     AiCompareRequest,
+    AiSuggestionConfirm,
+    AiSuggestionRead,
     DictionaryEntry,
     VisitCreate,
     VisitResponse,
@@ -41,6 +43,7 @@ from app.services import expressions as expression_service
 from app.services import graph as graph_service
 from app.services import relations as relation_service
 from app.services import providers as provider_service
+from app.services import ai as ai_service
 from app.services.text import normalize_expression
 
 
@@ -157,23 +160,97 @@ async def search_expression(
 
 
 @router.get("/dictionary/{expression}", response_model=DictionaryEntry)
-async def dictionary_lookup(expression: str) -> DictionaryEntry:
-    return await provider_service.lookup_dictionary(expression)
+async def dictionary_lookup(expression: str, session: SessionDep, user: CurrentUserDep) -> DictionaryEntry:
+    entry = await provider_service.lookup_dictionary(expression)
+    saved = await expression_service.find_expression_by_normalized(session, user.id, normalize_expression(expression))
+    if saved:
+        saved.dictionary_source = entry.source
+        saved.dictionary_queried_at = entry.queried_at
+        saved.dictionary_payload = entry.model_dump(mode="json")
+        await session.commit()
+    return entry
 
 
 @router.post("/ai/explain", response_model=AiExplainResponse)
-async def ai_explain(payload: AiExpressionRequest) -> AiExplainResponse:
-    return await provider_service.explain_expression(payload.expression.strip())
+async def ai_explain(payload: AiExpressionRequest, request: Request, session: SessionDep, user: CurrentUserDep) -> AiExplainResponse:
+    invocation, remaining = await ai_service.start_invocation(session, user, "explain", len(payload.expression), request.state.request_id)
+    try:
+        result = await provider_service.explain_expression(payload.expression.strip())
+        await ai_service.finish_invocation(session, invocation, success=True, output_chars=len(result.model_dump_json()))
+        return result.model_copy(update={"request_id": request.state.request_id, "remaining_today": remaining})
+    except Exception as exc:
+        await ai_service.finish_invocation(session, invocation, success=False, error_message=str(getattr(exc, "detail", exc)))
+        raise
 
 
 @router.post("/ai/association", response_model=AiAssociationResponse)
-async def ai_association(payload: AiExpressionRequest) -> AiAssociationResponse:
-    return await provider_service.suggest_relations(payload.expression.strip())
+async def ai_association(payload: AiExpressionRequest, request: Request, session: SessionDep, user: CurrentUserDep) -> AiAssociationResponse:
+    invocation, remaining = await ai_service.start_invocation(session, user, "association", len(payload.expression), request.state.request_id)
+    try:
+        result = await provider_service.suggest_relations(payload.expression.strip())
+        suggestions = await ai_service.create_suggestions(session, user, invocation, payload.expression.strip(), result.items)
+        await ai_service.finish_invocation(session, invocation, success=True, output_chars=len(result.model_dump_json()))
+        return AiAssociationResponse(
+            items=[ai_service.suggestion_schema(item) for item in suggestions],
+            request_id=request.state.request_id,
+            remaining_today=remaining,
+        )
+    except Exception as exc:
+        await ai_service.finish_invocation(session, invocation, success=False, error_message=str(getattr(exc, "detail", exc)))
+        raise
 
 
 @router.post("/ai/compare", response_model=AiCompareResponse)
-async def ai_compare(payload: AiCompareRequest) -> AiCompareResponse:
-    return await provider_service.compare_expressions(payload.left.strip(), payload.right.strip())
+async def ai_compare(payload: AiCompareRequest, request: Request, session: SessionDep, user: CurrentUserDep) -> AiCompareResponse:
+    invocation, remaining = await ai_service.start_invocation(session, user, "compare", len(payload.left) + len(payload.right), request.state.request_id)
+    try:
+        result = await provider_service.compare_expressions(payload.left.strip(), payload.right.strip())
+        await ai_service.finish_invocation(session, invocation, success=True, output_chars=len(result.model_dump_json()))
+        return result.model_copy(update={"request_id": request.state.request_id, "remaining_today": remaining})
+    except Exception as exc:
+        await ai_service.finish_invocation(session, invocation, success=False, error_message=str(getattr(exc, "detail", exc)))
+        raise
+
+
+@router.post("/ai/suggestions/{suggestion_id}/confirm", response_model=AiSuggestionRead)
+async def confirm_ai_suggestion(
+    suggestion_id: UUID,
+    payload: AiSuggestionConfirm,
+    session: SessionDep,
+    user: CurrentUserDep,
+) -> AiSuggestionRead:
+    suggestion = await session.scalar(select(AiSuggestion).where(AiSuggestion.id == suggestion_id, AiSuggestion.user_id == user.id))
+    if not suggestion:
+        raise HTTPException(status_code=404, detail="AI suggestion not found")
+    if suggestion.status != "pending":
+        raise HTTPException(status_code=409, detail="AI suggestion has already been handled")
+    if not suggestion.source_expression_id:
+        raise HTTPException(status_code=400, detail="请先收藏源表达，再确认 AI 关系")
+    relation_type = payload.relation_type or suggestion.relation_type
+    relation = await relation_service.create_relation(session, user, RelationCreate(
+        source_expression_id=suggestion.source_expression_id,
+        target_text=suggestion.expression,
+        target_expression_id=suggestion.target_expression_id,
+        relation_type=relation_type,
+        custom_relation_name=payload.custom_relation_name,
+        note=payload.note,
+    ))
+    suggestion.status = "accepted"
+    suggestion.accepted_edge_id = relation.id
+    await session.commit()
+    return ai_service.suggestion_schema(suggestion)
+
+
+@router.post("/ai/suggestions/{suggestion_id}/reject", response_model=AiSuggestionRead)
+async def reject_ai_suggestion(suggestion_id: UUID, session: SessionDep, user: CurrentUserDep) -> AiSuggestionRead:
+    suggestion = await session.scalar(select(AiSuggestion).where(AiSuggestion.id == suggestion_id, AiSuggestion.user_id == user.id))
+    if not suggestion:
+        raise HTTPException(status_code=404, detail="AI suggestion not found")
+    if suggestion.status != "pending":
+        raise HTTPException(status_code=409, detail="AI suggestion has already been handled")
+    suggestion.status = "rejected"
+    await session.commit()
+    return ai_service.suggestion_schema(suggestion)
 
 
 async def _owned_meaning(session: SessionDep, user_id: UUID, meaning_id: UUID) -> Meaning:

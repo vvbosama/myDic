@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     doubao_api_base_url: str = "https://ark.cn-beijing.volces.com/api/v3"
     doubao_api_key: str | None = None
     doubao_model: str | None = None
+    ai_daily_limit: int = 30
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

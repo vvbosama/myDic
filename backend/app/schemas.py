@@ -78,6 +78,8 @@ class ExpressionRead(ApiModel):
     next_review_at: datetime | None
     last_reviewed_at: datetime | None
     review_count: int
+    dictionary_source: str | None = None
+    dictionary_queried_at: datetime | None = None
     library_added_at: datetime
     created_at: datetime
     updated_at: datetime
@@ -288,26 +290,42 @@ class DictionaryEntry(ApiModel):
     audio: str | None = None
     parts_of_speech: list[DictionaryPartOfSpeech] = Field(default_factory=list)
     found: bool
+    source: str = "Free Dictionary API"
+    queried_at: datetime = Field(default_factory=datetime.now)
+
+
+class AiSuggestionRead(ApiModel):
+    id: UUID | None = None
+    expression: str
+    relation: RelationType
+    reason: str
+    status: Literal["pending", "accepted", "rejected"] = "pending"
+
+
+class AiAssociationResponse(ApiModel):
+    items: list[AiSuggestionRead]
+    request_id: str | None = None
+    remaining_today: int | None = None
+
+
+class AiCompareResponse(ApiModel):
+    result: str
+    request_id: str | None = None
+    remaining_today: int | None = None
 
 
 class AiExplainResponse(ApiModel):
     summary: str
     usage: str
     memory_tip: str
+    request_id: str | None = None
+    remaining_today: int | None = None
 
 
-class AiSuggestionRead(ApiModel):
-    expression: str
-    relation: RelationType
-    reason: str
-
-
-class AiAssociationResponse(ApiModel):
-    items: list[AiSuggestionRead]
-
-
-class AiCompareResponse(ApiModel):
-    result: str
+class AiSuggestionConfirm(ApiModel):
+    relation_type: RelationType | None = None
+    custom_relation_name: str | None = Field(default=None, max_length=120)
+    note: str = Field(default="", max_length=2000)
 
 
 class AiExpressionRequest(ApiModel):

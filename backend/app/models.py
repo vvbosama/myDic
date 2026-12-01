@@ -5,7 +5,7 @@ from enum import StrEnum
 from uuid import UUID, uuid4
 
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -55,6 +55,9 @@ class Expression(TimestampMixin, Base):
     next_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    dictionary_source: Mapped[str | None] = mapped_column(String(120))
+    dictionary_queried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    dictionary_payload: Mapped[dict | None] = mapped_column(JSONB)
     library_added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 
@@ -160,3 +163,37 @@ class ExpressionVisit(Base):
     qualified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     expression: Mapped[Expression] = relationship(back_populates="visits")
+
+
+class AiInvocation(TimestampMixin, Base):
+    __tablename__ = "ai_invocations"
+    __table_args__ = (Index("ix_ai_invocation_user_created", "user_id", "created_at"),)
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    request_id: Mapped[str | None] = mapped_column(String(128))
+    operation: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    input_chars: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    output_chars: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AiSuggestion(TimestampMixin, Base):
+    __tablename__ = "ai_suggestions"
+    __table_args__ = (Index("ix_ai_suggestion_user_status", "user_id", "status"),)
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    invocation_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("ai_invocations.id", ondelete="CASCADE"), nullable=False)
+    source_expression_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("expressions.id", ondelete="SET NULL"))
+    source_text: Mapped[str] = mapped_column(String(255), nullable=False)
+    expression: Mapped[str] = mapped_column(String(255), nullable=False)
+    normalized_expression: Mapped[str] = mapped_column(String(255), nullable=False)
+    target_expression_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("expressions.id", ondelete="SET NULL"))
+    relation_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="pending", server_default="pending", nullable=False)
+    accepted_edge_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("relation_edges.id", ondelete="SET NULL"))

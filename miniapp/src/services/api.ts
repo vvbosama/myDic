@@ -116,8 +116,10 @@ export const coreApi = {
   search: (text: string) => request<SearchResponse>(`/search${queryString({ q: text })}`),
   dictionary: (expression: string) => request<DictionaryEntry>(`/dictionary/${encodeURIComponent(expression)}`),
   aiExplain: (expression: string) => request<AiExplainDto>('/ai/explain', { method: 'POST', data: { expression } }),
-  aiAssociation: (expression: string) => request<{ items: AiSuggestionDto[] }>('/ai/association', { method: 'POST', data: { expression } }),
+  aiAssociation: (expression: string) => request<{ items: Array<AiSuggestionDto & { id: string; status: 'pending' | 'accepted' | 'rejected' }>; requestId?: string; remainingToday?: number }>('/ai/association', { method: 'POST', data: { expression } }),
   aiCompare: (left: string, right: string) => request<{ result: string }>('/ai/compare', { method: 'POST', data: { left, right } }),
+  confirmAiSuggestion: (id: string, input: { relationType?: RelationType; customRelationName?: string; note?: string }) => request<{ id: string; expression: string; relation: RelationType; reason: string; status: 'accepted' | 'rejected' | 'pending' }>(`/ai/suggestions/${id}/confirm`, { method: 'POST', data: input }),
+  rejectAiSuggestion: (id: string) => request<{ id: string; expression: string; relation: RelationType; reason: string; status: 'accepted' | 'rejected' | 'pending' }>(`/ai/suggestions/${id}/reject`, { method: 'POST' }),
   createExpression: (text: string) => request<ExpressionCard>('/expressions', { method: 'POST', data: { text } }),
   updateExpression: (card: ExpressionCard) => request<ExpressionCard>(`/expressions/${card.id}`, {
     method: 'PUT',

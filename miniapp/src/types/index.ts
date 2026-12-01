@@ -75,12 +75,16 @@ export interface DictionaryEntry {
   audio?: string;
   partsOfSpeech: DictionaryPartOfSpeech[];
   found: boolean;
+  source?: string;
+  queriedAt?: string;
 }
 
 export interface AiSuggestion {
+  id?: string;
   expression: string;
   relation: RelationType;
   reason: string;
+  status?: 'pending' | 'accepted' | 'rejected';
 }
 
 export interface AiExplanation {
