@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -18,6 +18,7 @@ from app.services.text import clean_expression, normalize_expression
 
 DETAIL_OPTIONS = (selectinload(Expression.meanings).selectinload(Meaning.examples),)
 ExpressionSort = Literal["created_desc", "access_desc", "access_asc"]
+ReviewRating = Literal["unknown", "fuzzy", "known", "mastered"]
 
 
 async def get_expression(
@@ -53,6 +54,40 @@ async def find_expression_by_normalized(
     if not include_deleted:
         statement = statement.where(Expression.deleted_at.is_(None))
     return (await session.scalars(statement)).unique().one_or_none()
+
+
+async def search_expressions(
+    session: AsyncSession,
+    user_id: UUID,
+    query: str,
+    *,
+    limit: int = 50,
+) -> list[Expression]:
+    clean_query = query.strip()
+    pattern = f"%{clean_query}%"
+    statement = (
+        select(Expression)
+        .options(*DETAIL_OPTIONS)
+        .where(
+            Expression.user_id == user_id,
+            Expression.deleted_at.is_(None),
+            or_(
+                Expression.text.ilike(pattern),
+                Expression.normalized_text.ilike(pattern),
+                Expression.personal_understanding.ilike(pattern),
+                Expression.notes.ilike(pattern),
+                Expression.meanings.any(Meaning.content.ilike(pattern)),
+                Expression.meanings.any(Meaning.examples.any(Example.content.ilike(pattern))),
+            ),
+        )
+        .order_by(
+            (Expression.normalized_text == normalize_expression(clean_query)).desc(),
+            Expression.library_added_at.desc(),
+            Expression.id,
+        )
+        .limit(limit)
+    )
+    return list((await session.scalars(statement)).unique())
 
 
 async def _bind_relation_endpoints(session: AsyncSession, expression: Expression) -> None:
@@ -241,6 +276,24 @@ async def record_visit(
         select(Expression.access_count).where(Expression.id == expression_id, Expression.user_id == user.id)
     )
     return inserted is not None, int(access_count or 0)
+
+
+async def review_expression(
+    session: AsyncSession,
+    user: User,
+    expression_id: UUID,
+    rating: ReviewRating,
+) -> Expression:
+    expression = await get_expression(session, user.id, expression_id)
+    now = datetime.now(timezone.utc)
+    intervals = {"unknown": 1, "fuzzy": 3, "known": 7, "mastered": 30}
+    expression.review_status = "mastered" if rating == "mastered" else "learning"
+    expression.last_reviewed_at = now
+    expression.next_review_at = now + timedelta(days=intervals[rating])
+    expression.review_count += 1
+    expression.updated_at = now
+    await session.commit()
+    return await get_expression(session, user.id, expression.id)
 
 
 async def delete_meaning(session: AsyncSession, user: User, meaning_id: UUID) -> None:

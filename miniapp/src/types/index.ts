@@ -30,6 +30,10 @@ export interface ExpressionCard {
   libraryAddedAt?: string;
   /** Persisted detail-page visits; a visit counts after 5 seconds. */
   accessCount?: number;
+  reviewStatus?: 'new' | 'learning' | 'mastered';
+  nextReviewAt?: string;
+  lastReviewedAt?: string;
+  reviewCount?: number;
   deletedAt?: string;
 }
 
@@ -43,6 +47,7 @@ export interface Relation {
   targetExpressionId?: string;
   relationType: RelationType;
   customRelationName?: string;
+  note?: string;
   symmetric: boolean;
   createdAt: string;
 }

@@ -16,12 +16,14 @@ export interface SearchResponse {
   status: 'saved' | 'not_saved';
   normalizedQuery: string;
   expression: ExpressionCard | null;
+  items: ExpressionCard[];
 }
 
 export interface RelationLabelDto {
   id: string;
   relationType: RelationType;
   customRelationName?: string | null;
+  note: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -131,14 +133,17 @@ export const coreApi = {
   recordVisit: (id: string, visitId: string) => request<{ counted: boolean; accessCount: number }>(
     `/expressions/${id}/visits`, { method: 'POST', data: { visitId } }
   ),
+  reviewExpression: (id: string, rating: 'unknown' | 'fuzzy' | 'known' | 'mastered') => request<{ reviewStatus: ExpressionCard['reviewStatus']; nextReviewAt: string; lastReviewedAt: string; reviewCount: number }>(
+    `/expressions/${id}/review`, { method: 'POST', data: { rating } }
+  ),
   listRelations: (id: string) => request<{ items: RelationEdgeDto[] }>(`/expressions/${id}/relations`),
-  createRelation: (input: { sourceExpressionId: string; targetText: string; targetExpressionId?: string; relationType: RelationType; customRelationName?: string }) => request<RelationEdgeDto>(
+  createRelation: (input: { sourceExpressionId: string; targetText: string; targetExpressionId?: string; relationType: RelationType; customRelationName?: string; note?: string }) => request<RelationEdgeDto>(
     '/relations', { method: 'POST', data: input }
   ),
   updateRelationEdge: (edgeId: string, input: { sourceExpressionId: string; targetText: string; targetExpressionId?: string }) => request<RelationEdgeDto>(
     `/relations/${edgeId}`, { method: 'PUT', data: input }
   ),
-  updateRelationLabel: (labelId: string, input: { relationType: RelationType; customRelationName?: string }) => request<RelationEdgeDto>(
+  updateRelationLabel: (labelId: string, input: { relationType: RelationType; customRelationName?: string; note?: string }) => request<RelationEdgeDto>(
     `/relation-labels/${labelId}`, { method: 'PUT', data: input }
   ),
   deleteRelationLabel: (labelId: string) => request<void>(`/relation-labels/${labelId}`, { method: 'DELETE' }),
@@ -146,5 +151,5 @@ export const coreApi = {
   globalGraph: (cursor?: string | null, limit = 300) => request<GraphResponseDto>(
     `/graph${queryString({ cursor: cursor || undefined, limit })}`
   ),
-  localGraph: (id: string) => request<GraphResponseDto>(`/graph/${id}`),
+  localGraph: (id: string, hops = 1) => request<GraphResponseDto>(`/graph/${id}${queryString({ hops })}`),
 };

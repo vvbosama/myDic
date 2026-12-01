@@ -25,9 +25,12 @@ python -m uvicorn app.main:app --reload
 - Meaning 与 Example 的独立新增、修改、删除接口
 - `GET /search?q=`：个人库规范化精确查询
 - `POST /expressions/{id}/visits`：幂等访问计数
+- `POST /expressions/{id}/review`：保存复习结果并安排下次复习
+- `GET /search?q=`：搜索表达、释义、例句、个人理解和笔记
 - Relation Edge 与 Relation Label CRUD
+- Relation Label 支持用户备注
 - `GET /graph`：游标分页全局图，包括分页边界邻居和未收藏端点
-- `GET /graph/{expressionId}`：完整一跳局部图，包括未收藏端点
+- `GET /graph/{expressionId}?hops=1|2`：一跳或两跳局部图，包括未收藏端点
 
 错误响应固定包含 `code`、`message`、`details` 和 `requestId`；响应字段使用 camelCase，数据库字段使用 snake_case，时间使用带时区 ISO 8601。
 
@@ -39,4 +42,4 @@ python -m uvicorn app.main:app --reload
 python -m pytest -q
 ```
 
-集成测试覆盖 Card 嵌套写入、无向多标签关系、局部图、软删除/恢复和访问计数幂等性。
+集成测试覆盖 Card 嵌套写入、无向多标签关系、关系备注、局部图、软删除/恢复、复习计划和访问计数幂等性。

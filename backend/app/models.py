@@ -41,6 +41,7 @@ class Expression(TimestampMixin, Base):
         UniqueConstraint("user_id", "normalized_text", name="uq_expression_user_normalized"),
         Index("ix_expression_user_added", "user_id", "library_added_at"),
         Index("ix_expression_user_access", "user_id", "access_count"),
+        Index("ix_expression_user_review", "user_id", "next_review_at"),
     )
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -50,6 +51,10 @@ class Expression(TimestampMixin, Base):
     personal_understanding: Mapped[str] = mapped_column(Text, default="", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     access_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0", nullable=False)
+    review_status: Mapped[str] = mapped_column(String(24), default="new", server_default="new", nullable=False)
+    next_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    review_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     library_added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 
@@ -140,6 +145,7 @@ class RelationLabel(TimestampMixin, Base):
     edge_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("relation_edges.id", ondelete="CASCADE"), nullable=False, index=True)
     relation_type: Mapped[str] = mapped_column(String(32), nullable=False)
     custom_relation_name: Mapped[str | None] = mapped_column(String(120))
+    note: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
 
     edge: Mapped[RelationEdge] = relationship(back_populates="labels")
 

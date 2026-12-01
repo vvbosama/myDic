@@ -38,6 +38,7 @@ export function flattenRelationEdge(edge: RelationEdgeDto, preferredSourceId?: s
     targetExpressionId: target.expressionId || undefined,
     relationType: label.relationType,
     customRelationName: label.customRelationName || undefined,
+    note: label.note || undefined,
     symmetric: true,
     createdAt: label.createdAt,
   }));

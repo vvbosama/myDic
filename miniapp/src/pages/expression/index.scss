@@ -7,15 +7,23 @@
 .expression-page__meta { display: block; color: #a26b36; font-size: 21px; margin-top: 6px; letter-spacing: 1px; }
 .expression-page__edit { color: #1d5b54; font-size: 25px; }
 .personal-copy { color: #4d554e; font-size: 27px; line-height: 1.65; white-space: pre-wrap; }
+.review-summary { display: block; color: #4d554e; font-size: 24px; }
+.review-next { display: block; color: #a26b36; font-size: 21px; margin-top: 8px; }
+.review-options { display: flex; gap: 10px; margin-top: 18px; }
+.review-option { flex: 1; padding: 14px 8px; border: 1px solid #ddd8cc; border-radius: 14px; text-align: center; background: #faf8f1; }
+.review-option text:first-child { display: block; color: #1d5b54; font-size: 22px; }
+.review-option text:last-child { display: block; color: #a26b36; font-size: 18px; margin-top: 5px; }
 .empty-copy { color: #a19e95; font-size: 24px; }
 .meaning-block { padding: 18px 0; border-bottom: 1px solid #ece8df; }
 .meaning-block:last-child { border-bottom: 0; }
 .meaning-block__title text:first-child { color: #a26b36; font-size: 21px; display: block; }
 .meaning-block__title text:last-child { color: #242c27; display: block; font-size: 28px; margin-top: 6px; }
 .example-line { display: block; color: #73766f; font-size: 23px; line-height: 1.5; margin-top: 12px; }
+.relation-line__body { flex: 1; }
 .relation-line { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid #ece8df; }
 .relation-line__target { display: block; color: #242c27; font-size: 27px; }
 .relation-line__type { display: block; color: #a26b36; font-size: 21px; margin-top: 4px; }
+.relation-line__note { display: block; color: #8b8980; font-size: 20px; line-height: 1.4; margin-top: 5px; }
 .relation-line__actions { display: flex; gap: 16px; align-items: center; }
 .relation-line__edit { color: #1d5b54; font-size: 20px; }
 .relation-line__delete { color: #a96f65; font-size: 20px; }
@@ -31,3 +39,6 @@
 .relation-type { color: #77766f; border: 1px solid #d9d4ca; border-radius: 24px; font-size: 22px; padding: 10px 20px; }
 .relation-type.is-selected { color: #fffefa; background: #1d5b54; border-color: #1d5b54; }
 .primary-button { color: #fffefa; background: #1d5b54; border-radius: 40px; font-size: 28px; padding: 21px; margin-top: 24px; }
+.graph-hopbar { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; color: #8b8980; font-size: 21px; }
+.graph-hopbar text:not(:first-child) { padding: 7px 13px; border-radius: 999px; background: #f3f1ea; color: #777a72; }
+.graph-hopbar text.is-active { background: #1d5b54 !important; color: #fffefa !important; }

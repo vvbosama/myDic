@@ -120,21 +120,50 @@ async def global_graph(
     )
 
 
-async def local_graph(session: AsyncSession, user: User, expression_id: UUID) -> GraphResponse:
+async def local_graph(session: AsyncSession, user: User, expression_id: UUID, *, hops: int = 1) -> GraphResponse:
     center = await get_expression(session, user.id, expression_id)
     edge_statement = (
         select(RelationEdge)
         .options(selectinload(RelationEdge.labels))
         .where(
             RelationEdge.user_id == user.id,
-            or_(
-                RelationEdge.endpoint_a_expression_id == center.id,
-                RelationEdge.endpoint_b_expression_id == center.id,
-            ),
         )
         .order_by(RelationEdge.id)
     )
-    edges = list((await session.scalars(edge_statement)).unique())
+    all_edges = list((await session.scalars(edge_statement)).unique())
+    selected_edges: list[RelationEdge] = []
+    visited_ids = {center.id}
+    visited_normalized = {center.normalized_text}
+    frontier_ids = {center.id}
+    frontier_normalized = {center.normalized_text}
+    for _ in range(max(1, min(hops, 2))):
+        next_ids: set[UUID] = set()
+        next_normalized: set[str] = set()
+        for edge in all_edges:
+            endpoint_matches = (
+                edge.endpoint_a_expression_id in frontier_ids
+                or edge.endpoint_b_expression_id in frontier_ids
+                or edge.endpoint_a_normalized in frontier_normalized
+                or edge.endpoint_b_normalized in frontier_normalized
+            )
+            if not endpoint_matches or edge in selected_edges:
+                continue
+            selected_edges.append(edge)
+            for endpoint_id, normalized in (
+                (edge.endpoint_a_expression_id, edge.endpoint_a_normalized),
+                (edge.endpoint_b_expression_id, edge.endpoint_b_normalized),
+            ):
+                if endpoint_id and endpoint_id not in visited_ids:
+                    next_ids.add(endpoint_id)
+                if normalized not in visited_normalized:
+                    next_normalized.add(normalized)
+        visited_ids.update(next_ids)
+        visited_normalized.update(next_normalized)
+        frontier_ids = next_ids
+        frontier_normalized = next_normalized
+        if not frontier_ids and not frontier_normalized:
+            break
+    edges = selected_edges
     neighbour_ids = {
         endpoint_id
         for edge in edges

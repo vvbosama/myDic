@@ -156,7 +156,7 @@ async def create_relation(session: AsyncSession, user: User, payload: RelationCr
         None,
     )
     if not existing_label:
-        edge.labels.append(RelationLabel(relation_type=relation_type, custom_relation_name=custom_name))
+        edge.labels.append(RelationLabel(relation_type=relation_type, custom_relation_name=custom_name, note=payload.note.strip()))
     await session.commit()
     return await get_edge(session, user.id, edge.id)
 
@@ -230,7 +230,7 @@ async def add_label(
         item.relation_type == relation_type and (item.custom_relation_name or None) == custom_name
         for item in edge.labels
     ):
-        edge.labels.append(RelationLabel(relation_type=relation_type, custom_relation_name=custom_name))
+        edge.labels.append(RelationLabel(relation_type=relation_type, custom_relation_name=custom_name, note=payload.note.strip()))
         await session.commit()
     return await get_edge(session, user.id, edge.id)
 
@@ -261,6 +261,7 @@ async def update_label(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That relation label already exists")
     label.relation_type = relation_type
     label.custom_relation_name = custom_name
+    label.note = payload.note.strip()
     edge_id = label.edge_id
     await session.commit()
     return await get_edge(session, user.id, edge_id)

@@ -26,6 +26,8 @@ from app.schemas import (
     RelationLabelUpdate,
     RelationListResponse,
     SearchResponse,
+    ReviewCreate,
+    ReviewResponse,
     VisitCreate,
     VisitResponse,
 )
@@ -112,6 +114,22 @@ async def record_visit(
     return VisitResponse(counted=counted, access_count=access_count)
 
 
+@router.post("/expressions/{expression_id}/review", response_model=ReviewResponse)
+async def review_expression(
+    expression_id: UUID,
+    payload: ReviewCreate,
+    session: SessionDep,
+    user: CurrentUserDep,
+) -> ReviewResponse:
+    expression = await expression_service.review_expression(session, user, expression_id, payload.rating)
+    return ReviewResponse(
+        review_status=expression.review_status,
+        next_review_at=expression.next_review_at,
+        last_reviewed_at=expression.last_reviewed_at,
+        review_count=expression.review_count,
+    )
+
+
 @router.get("/search", response_model=SearchResponse)
 async def search_expression(
     session: SessionDep,
@@ -122,10 +140,12 @@ async def search_expression(
     if not normalized:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Search query cannot be blank")
     expression = await expression_service.find_expression_by_normalized(session, user.id, normalized)
+    items = await expression_service.search_expressions(session, user.id, q)
     return SearchResponse(
         status="saved" if expression else "not_saved",
         normalized_query=normalized,
         expression=ExpressionRead.model_validate(expression) if expression else None,
+        items=[ExpressionRead.model_validate(item) for item in items],
     )
 
 
@@ -312,5 +332,10 @@ async def get_global_graph(
 
 
 @router.get("/graph/{expression_id}", response_model=GraphResponse)
-async def get_local_graph(expression_id: UUID, session: SessionDep, user: CurrentUserDep) -> GraphResponse:
-    return await graph_service.local_graph(session, user, expression_id)
+async def get_local_graph(
+    expression_id: UUID,
+    session: SessionDep,
+    user: CurrentUserDep,
+    hops: int = Query(default=1, ge=1, le=2),
+) -> GraphResponse:
+    return await graph_service.local_graph(session, user, expression_id, hops=hops)

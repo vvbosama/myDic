@@ -31,15 +31,17 @@ interface AppState {
   loadMoreGraph: () => Promise<void>;
   loadCard: (id: string) => Promise<ExpressionCard | undefined>;
   searchCard: (text: string) => Promise<ExpressionCard | undefined>;
+  searchExpressions: (text: string) => Promise<ExpressionCard[]>;
   createCard: (text: string) => Promise<ExpressionCard>;
   deleteCard: (id: string) => Promise<void>;
   updateCard: (id: string, patch: Partial<Pick<ExpressionCard, 'personalUnderstanding' | 'notes' | 'meanings'>>) => Promise<ExpressionCard | undefined>;
   updateMeanings: (id: string, meanings: Meaning[]) => Promise<void>;
   incrementCardAccess: (id: string) => Promise<void>;
+  reviewCard: (id: string, rating: 'unknown' | 'fuzzy' | 'known' | 'mastered') => Promise<void>;
   fetchRelations: (id: string) => Promise<Relation[]>;
-  loadLocalGraph: (id: string) => Promise<GraphSnapshot>;
-  createRelation: (input: { sourceId: string; targetText: string; targetId?: string; relationType: RelationType; customRelationName?: string }) => Promise<void>;
-  updateRelation: (id: string, patch: Partial<Pick<Relation, 'targetText' | 'targetExpressionId' | 'relationType' | 'customRelationName'>>, sourceId?: string) => Promise<void>;
+  loadLocalGraph: (id: string, hops?: number) => Promise<GraphSnapshot>;
+  createRelation: (input: { sourceId: string; targetText: string; targetId?: string; relationType: RelationType; customRelationName?: string; note?: string }) => Promise<void>;
+  updateRelation: (id: string, patch: Partial<Pick<Relation, 'targetText' | 'targetExpressionId' | 'relationType' | 'customRelationName' | 'note'>>, sourceId?: string) => Promise<void>;
   deleteRelation: (id: string) => Promise<void>;
   findCard: (text: string) => ExpressionCard | undefined;
   getCard: (id: string) => ExpressionCard | undefined;
@@ -54,6 +56,8 @@ function hydrateCard(card: ExpressionCard): ExpressionCard {
     ...card,
     libraryAddedAt: card.libraryAddedAt || card.createdAt,
     accessCount: Number.isFinite(parsedCount) && parsedCount >= 0 ? Math.floor(parsedCount) : 0,
+    reviewStatus: card.reviewStatus || 'new',
+    reviewCount: Number(card.reviewCount || 0),
   };
 }
 
@@ -282,6 +286,30 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
     }
   },
 
+  searchExpressions: async (text) => {
+    const clean = text.trim();
+    if (DATA_MODE === 'mock') {
+      const query = normalizeExpression(clean);
+      const items = get().cards.filter((card) => !card.deletedAt && [
+        card.text,
+        card.normalizedText,
+        card.personalUnderstanding,
+        card.notes,
+        ...card.meanings.flatMap((meaning) => [meaning.content, ...meaning.examples.map((example) => example.content)]),
+      ].some((value) => normalizeExpression(value).includes(query)));
+      return items;
+    }
+    try {
+      const result = await coreApi.search(clean);
+      const items = (result.items || []).map(hydrateCard);
+      set((state) => ({ cards: upsertCards(state.cards, items) }));
+      return items;
+    } catch (error) {
+      set({ error: errorMessage(error) });
+      throw error;
+    }
+  },
+
   createCard: async (text) => {
     const cleanText = text.trim();
     if (DATA_MODE === 'api') {
@@ -337,6 +365,23 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
     set((state) => ({ cards: state.cards.map((card) => card.id === id && !card.deletedAt ? { ...card, accessCount: (card.accessCount || 0) + 1 } : card) }));
   },
 
+  reviewCard: async (id, rating) => {
+    const current = get().getCard(id);
+    if (!current) return;
+    if (DATA_MODE === 'api') {
+      const result = await coreApi.reviewExpression(id, rating);
+      set((state) => ({
+        cards: state.cards.map((card) => card.id === id ? { ...card, ...result } : card),
+        graphCards: state.graphCards.map((card) => card.id === id ? { ...card, ...result } : card),
+      }));
+      return;
+    }
+    const days = { unknown: 1, fuzzy: 3, known: 7, mastered: 30 }[rating];
+    const reviewedAt = now();
+    const updated = { ...current, reviewStatus: rating === 'mastered' ? 'mastered' as const : 'learning' as const, lastReviewedAt: reviewedAt, nextReviewAt: new Date(Date.now() + days * 86400000).toISOString(), reviewCount: (current.reviewCount || 0) + 1 };
+    set((state) => ({ cards: state.cards.map((card) => card.id === id ? updated : card), graphCards: state.graphCards.map((card) => card.id === id ? updated : card) }));
+  },
+
   fetchRelations: async (id) => {
     if (DATA_MODE === 'mock') return get().relations.filter((relation) => relation.sourceExpressionId === id || relation.targetExpressionId === id);
     try {
@@ -350,15 +395,30 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
     }
   },
 
-  loadLocalGraph: async (id) => {
-    if (DATA_MODE === 'mock') return { cards: get().cards.filter((card) => !card.deletedAt), relations: get().relations };
-    const graph = await coreApi.localGraph(id);
+  loadLocalGraph: async (id, hops = 1) => {
+    if (DATA_MODE === 'mock') {
+      const selected = new Set([id]);
+      let frontier = new Set([id]);
+      for (let depth = 0; depth < Math.min(2, Math.max(1, hops)); depth += 1) {
+        const next = new Set<string>();
+        get().relations.forEach((relation) => {
+          if (!frontier.has(relation.sourceExpressionId) && !frontier.has(relation.targetExpressionId || '')) return;
+          next.add(relation.sourceExpressionId);
+          if (relation.targetExpressionId) next.add(relation.targetExpressionId);
+        });
+        frontier = new Set([...next].filter((item) => !selected.has(item)));
+        next.forEach((item) => selected.add(item));
+      }
+      const relations = get().relations.filter((relation) => selected.has(relation.sourceExpressionId) || selected.has(relation.targetExpressionId || ''));
+      return { cards: get().cards.filter((card) => !card.deletedAt && selected.has(card.id)), relations };
+    }
+    const graph = await coreApi.localGraph(id, hops);
     return graphSnapshot(graph.nodes, graph.edges, id);
   },
 
-  createRelation: async ({ sourceId, targetText, targetId, relationType, customRelationName }) => {
+  createRelation: async ({ sourceId, targetText, targetId, relationType, customRelationName, note }) => {
     if (DATA_MODE === 'api') {
-      const edge = await coreApi.createRelation({ sourceExpressionId: sourceId, targetText: targetText.trim(), targetExpressionId: targetId, relationType, customRelationName });
+      const edge = await coreApi.createRelation({ sourceExpressionId: sourceId, targetText: targetText.trim(), targetExpressionId: targetId, relationType, customRelationName, note });
       const relations = flattenRelationEdge(edge, sourceId);
       set((state) => ({ relations: [...state.relations.filter((relation) => relation.edgeId !== edge.id), ...relations] }));
       await get().refreshGraph();
@@ -369,7 +429,7 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
     const targetCard = targetId ? get().getCard(targetId) : get().findCard(cleanTarget);
     const sourceCard = get().getCard(sourceId);
     if (targetCard?.id === sourceId || sourceCard?.normalizedText === normalizeExpression(cleanTarget)) return;
-    const relation: Relation = { id: createId('relation'), sourceExpressionId: sourceId, targetText: cleanTarget, targetExpressionId: targetCard?.id, relationType, customRelationName, symmetric: true, createdAt: now() };
+    const relation: Relation = { id: createId('relation'), sourceExpressionId: sourceId, targetText: cleanTarget, targetExpressionId: targetCard?.id, relationType, customRelationName, note, symmetric: true, createdAt: now() };
     set((state) => { const relations = normalizeRelations([...state.relations, relation], state.cards); return { relations, graphRelations: relations }; });
   },
 
@@ -384,6 +444,7 @@ export const useAppStore = create<AppState>()(persist((set, get) => ({
       const edge = await coreApi.updateRelationLabel(current.id, {
         relationType: patch.relationType || current.relationType,
         customRelationName: patch.relationType === 'Custom' || (!patch.relationType && current.relationType === 'Custom') ? patch.customRelationName || current.customRelationName : undefined,
+        note: patch.note,
       });
       const relations = flattenRelationEdge(edge, fixedSourceId);
       set((state) => ({ relations: [...state.relations.filter((relation) => relation.edgeId !== edge.id), ...relations] }));

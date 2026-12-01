@@ -74,6 +74,10 @@ class ExpressionRead(ApiModel):
     notes: str
     meanings: list[MeaningRead]
     access_count: int
+    review_status: Literal["new", "learning", "mastered"]
+    next_review_at: datetime | None
+    last_reviewed_at: datetime | None
+    review_count: int
     library_added_at: datetime
     created_at: datetime
     updated_at: datetime
@@ -90,6 +94,7 @@ class SearchResponse(ApiModel):
     status: Literal["saved", "not_saved"]
     normalized_query: str
     expression: ExpressionRead | None = None
+    items: list[ExpressionRead] = Field(default_factory=list)
 
 
 class VisitCreate(ApiModel):
@@ -99,6 +104,17 @@ class VisitCreate(ApiModel):
 class VisitResponse(ApiModel):
     counted: bool
     access_count: int
+
+
+class ReviewCreate(ApiModel):
+    rating: Literal["unknown", "fuzzy", "known", "mastered"]
+
+
+class ReviewResponse(ApiModel):
+    review_status: Literal["new", "learning", "mastered"]
+    next_review_at: datetime
+    last_reviewed_at: datetime
+    review_count: int
 
 
 class MeaningCreate(ApiModel):
@@ -156,6 +172,7 @@ class ExampleUpdate(ApiModel):
 class RelationLabelCreate(ApiModel):
     relation_type: RelationType
     custom_relation_name: str | None = Field(default=None, max_length=120)
+    note: str = Field(default="", max_length=2000)
 
     @field_validator("custom_relation_name")
     @classmethod
@@ -172,6 +189,7 @@ class RelationLabelRead(ApiModel):
     id: UUID
     relation_type: RelationType
     custom_relation_name: str | None
+    note: str
     created_at: datetime
     updated_at: datetime
 

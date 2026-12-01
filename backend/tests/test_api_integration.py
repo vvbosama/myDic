@@ -41,10 +41,13 @@ async def test_phase2_crud_relations_graph_and_idempotent_visits() -> None:
 
             alpha_response = await client.post("/api/v1/expressions", json={"text": "  Alpha  phrase "})
             beta_response = await client.post("/api/v1/expressions", json={"text": "Beta phrase"})
+            delta_response = await client.post("/api/v1/expressions", json={"text": "Delta phrase"})
             assert alpha_response.status_code == 201
             assert beta_response.status_code == 201
+            assert delta_response.status_code == 201
             alpha = alpha_response.json()
             beta = beta_response.json()
+            delta = delta_response.json()
 
             invalid_meaning = await client.post(
                 f"/api/v1/expressions/{alpha['id']}/meanings",
@@ -94,6 +97,7 @@ async def test_phase2_crud_relations_graph_and_idempotent_visits() -> None:
                     "targetText": beta["text"],
                     "targetExpressionId": beta["id"],
                     "relationType": "Synonym",
+                    "note": "语义接近，但语气略有差异",
                 },
             )
             second_relation = await client.post(
@@ -109,12 +113,15 @@ async def test_phase2_crud_relations_graph_and_idempotent_visits() -> None:
             assert second_relation.status_code == 201
             assert first_relation.json()["id"] == second_relation.json()["id"]
             assert {item["relationType"] for item in second_relation.json()["labels"]} == {"Synonym", "Contrast"}
+            synonym_label = next(item for item in second_relation.json()["labels"] if item["relationType"] == "Synonym")
+            assert synonym_label["note"] == "语义接近，但语气略有差异"
             contrast_label = next(item for item in second_relation.json()["labels"] if item["relationType"] == "Contrast")
             relabelled = await client.put(
                 f"/api/v1/relation-labels/{contrast_label['id']}",
-                json={"relationType": "Related"},
+                json={"relationType": "Related", "note": "用于对比使用场景"},
             )
             assert {item["relationType"] for item in relabelled.json()["labels"]} == {"Synonym", "Related"}
+            assert next(item for item in relabelled.json()["labels"] if item["relationType"] == "Related")["note"] == "用于对比使用场景"
 
             invalid_edge_update = await client.put(
                 f"/api/v1/relations/{first_relation.json()['id']}",
@@ -131,10 +138,23 @@ async def test_phase2_crud_relations_graph_and_idempotent_visits() -> None:
                 },
             )
             assert orphan_relation.status_code == 201
+            chain_relation = await client.post(
+                "/api/v1/relations",
+                json={
+                    "sourceExpressionId": beta["id"],
+                    "targetText": delta["text"],
+                    "targetExpressionId": delta["id"],
+                    "relationType": "Related",
+                },
+            )
+            assert chain_relation.status_code == 201
 
             graph = (await client.get(f"/api/v1/graph/{alpha['id']}")).json()
             assert len(graph["nodes"]) == 3
             assert len(graph["edges"]) == 2
+            two_hop_graph = (await client.get(f"/api/v1/graph/{alpha['id']}", params={"hops": 2})).json()
+            assert len(two_hop_graph["nodes"]) == 4
+            assert len(two_hop_graph["edges"]) == 3
             saved_edge = next(item for item in graph["edges"] if len(item["labels"]) == 2)
             assert len(saved_edge["labels"]) == 2
 
@@ -166,12 +186,18 @@ async def test_phase2_crud_relations_graph_and_idempotent_visits() -> None:
             assert first_visit.json() == {"counted": True, "accessCount": 1}
             assert repeated_visit.json() == {"counted": False, "accessCount": 1}
 
+            review = await client.post(f"/api/v1/expressions/{alpha['id']}/review", json={"rating": "fuzzy"})
+            assert review.status_code == 200
+            assert review.json()["reviewStatus"] == "learning"
+            assert review.json()["reviewCount"] == 1
+            assert review.json()["nextReviewAt"]
+
             deleted = await client.delete(f"/api/v1/expressions/{alpha['id']}")
             assert deleted.status_code == 204
             assert (await client.get(f"/api/v1/expressions/{alpha['id']}")).status_code == 404
             beta_relations = (await client.get(f"/api/v1/expressions/{beta['id']}/relations")).json()["items"]
-            assert len(beta_relations) == 1
-            assert not beta_relations[0]["endpointA"]["saved"]
+            assert len(beta_relations) == 2
+            assert any(not item["endpointA"]["saved"] or not item["endpointB"]["saved"] for item in beta_relations)
 
             restored_response = await client.post("/api/v1/expressions", json={"text": "alpha phrase"})
             restored = restored_response.json()
@@ -180,10 +206,13 @@ async def test_phase2_crud_relations_graph_and_idempotent_visits() -> None:
             assert restored["accessCount"] == 1
             assert restored["meanings"] == []
             restored_graph = (await client.get(f"/api/v1/graph/{restored['id']}")).json()
-            assert len(restored_graph["edges"]) == 2
+            assert len(restored_graph["edges"]) == 3
 
             search = await client.get("/api/v1/search", params={"q": " ALPHA   PHRASE "})
             assert search.json()["status"] == "saved"
+            assert any(item["id"] == alpha["id"] for item in search.json()["items"])
+            note_search = await client.get("/api/v1/search", params={"q": "updated meaning"})
+            assert any(item["id"] == alpha["id"] for item in note_search.json()["items"])
 
             expression_list = await client.get("/api/v1/expressions", params={"limit": 1, "sort": "access_desc"})
             assert expression_list.status_code == 200
