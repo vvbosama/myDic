@@ -290,7 +290,7 @@ class DictionaryEntry(ApiModel):
     audio: str | None = None
     parts_of_speech: list[DictionaryPartOfSpeech] = Field(default_factory=list)
     found: bool
-    source: str = "Free Dictionary API"
+    source: str = "XXAPI 英语单词详解"
     queried_at: datetime = Field(default_factory=datetime.now)
 
 

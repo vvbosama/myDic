@@ -27,31 +27,59 @@ def _provider_error(message: str) -> HTTPException:
 async def lookup_dictionary(expression: str) -> DictionaryEntry:
     settings = get_settings()
     clean = expression.strip()
-    url = f"{settings.dictionary_api_base_url.rstrip('/')}/{quote(clean, safe='')}"
+    url = f"{settings.dictionary_api_base_url.rstrip('/')}?word={quote(clean, safe='')}"
     try:
         async with httpx.AsyncClient(timeout=settings.provider_timeout_seconds) as client:
             response = await client.get(url, headers={"accept": "application/json", "user-agent": "personal-expression-network/0.3"})
     except httpx.HTTPError as exc:
         raise _provider_error("词典服务暂时不可用，请稍后重试") from exc
-    if response.status_code == 404:
-        return DictionaryEntry(expression=clean, found=False, queried_at=datetime.now(timezone.utc))
     if response.status_code >= 400:
         raise _provider_error("词典服务返回错误，请稍后重试")
     try:
         payload = response.json()
-        first = payload[0]
-        phonetic = first.get("phonetic") or next((item.get("text") for item in first.get("phonetics", []) if item.get("text")), "")
-        audio = next((item.get("audio") for item in first.get("phonetics", []) if item.get("audio")), None)
-        parts = []
-        for meaning in first.get("meanings", []):
-            senses = [
-                DictionarySense(definition=item.get("definition", ""), examples=[item["example"]] if item.get("example") else [])
-                for item in meaning.get("definitions", [])
-                if item.get("definition")
-            ]
-            if senses:
-                parts.append(DictionaryPartOfSpeech(type=meaning.get("partOfSpeech") or "unknown", senses=senses))
-        return DictionaryEntry(expression=first.get("word") or clean, phonetic=phonetic, audio=audio, parts_of_speech=parts, found=bool(parts), queried_at=datetime.now(timezone.utc))
+        queried_at = datetime.now(timezone.utc)
+        if payload.get("code") == -2 or not payload.get("data"):
+            return DictionaryEntry(expression=clean, found=False, source="XXAPI 英语单词详解", queried_at=queried_at)
+        if payload.get("code") != 200 or not isinstance(payload.get("data"), dict):
+            raise _provider_error("词典服务返回错误，请稍后重试")
+        data = payload["data"]
+        sentences = [item.get("s_content", "").strip() for item in data.get("sentences", []) if item.get("s_content")]
+        parts: list[DictionaryPartOfSpeech] = []
+        translations = data.get("translations", [])
+        for translation in translations:
+            definition = str(translation.get("tran_cn", "")).strip()
+            if definition:
+                parts.append(DictionaryPartOfSpeech(
+                    type=str(translation.get("pos") or "translation"),
+                    senses=[DictionarySense(definition=definition, examples=sentences)],
+                ))
+        phrases = [item for item in data.get("phrases", []) if item.get("p_content")]
+        if phrases:
+            parts.append(DictionaryPartOfSpeech(
+                type="phrases",
+                senses=[DictionarySense(definition=str(item.get("p_cn", "")).strip() or "常见短语", examples=[str(item["p_content"])]) for item in phrases],
+            ))
+        synonyms = [str(item.get("tran", "")).strip() for item in data.get("synonyms", []) if item.get("tran")]
+        if synonyms:
+            parts.append(DictionaryPartOfSpeech(
+                type="synonyms",
+                senses=[DictionarySense(definition=item, examples=[]) for item in synonyms],
+            ))
+        related = [word.get("hwd") for group in data.get("relWords", []) for word in group.get("Hwds", []) if word.get("hwd")]
+        if related:
+            parts.append(DictionaryPartOfSpeech(
+                type="word family",
+                senses=[DictionarySense(definition=str(item), examples=[]) for item in related],
+            ))
+        return DictionaryEntry(
+            expression=str(data.get("word") or clean),
+            phonetic=str(data.get("ukphone") or data.get("usphone") or ""),
+            audio=data.get("ukspeech") or data.get("usspeech"),
+            parts_of_speech=parts,
+            found=bool(parts),
+            source="XXAPI 英语单词详解",
+            queried_at=queried_at,
+        )
     except (KeyError, IndexError, TypeError, ValueError) as exc:
         raise _provider_error("词典返回格式无法识别，请稍后重试") from exc
 

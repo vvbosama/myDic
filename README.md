@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Phase 1 | Taro + React + TypeScript + Mock Data | 已完成 |
 | Phase 2 | FastAPI + PostgreSQL + 真 CRUD + Relation Graph | 已完成 |
-| Phase 3 | Free Dictionary API + 豆包 AI | 进行中 |
+| Phase 3 | XXAPI Dictionary + 豆包 AI | 进行中 |
 | Phase 4 | 微信登录 + 腾讯云部署 + HTTPS | 待开发 |
 
 ## 核心能力

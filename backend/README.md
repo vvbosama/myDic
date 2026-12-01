@@ -27,7 +27,7 @@ python -m uvicorn app.main:app --reload
 - `POST /expressions/{id}/visits`：幂等访问计数
 - `POST /expressions/{id}/review`：保存复习结果并安排下次复习
 - `GET /search?q=`：搜索表达、释义、例句、个人理解和笔记
-- `GET /dictionary/{expression}`：通过后端代理查询 Free Dictionary API
+- `GET /dictionary/{expression}`：通过后端代理查询 XXAPI 英语单词详解
 - `POST /ai/explain`、`POST /ai/association`、`POST /ai/compare`：通过豆包 Provider 调用 AI
 - `POST /ai/suggestions/{id}/confirm`、`POST /ai/suggestions/{id}/reject`：确认或拒绝结构化 AI 关系建议
 - Relation Edge 与 Relation Label CRUD
