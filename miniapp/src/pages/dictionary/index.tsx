@@ -50,5 +50,3 @@ export default function DictionaryPage() {
     {!card && <Button className='primary-button' onClick={addToLibrary}>＋ 加入我的表达库</Button>}{card && <Button className='primary-button' onClick={() => Taro.redirectTo({ url: `/pages/expression/index?id=${card.id}` })}>进入我的 Card</Button>}
   </View></ScrollView>;
 }
-
-
