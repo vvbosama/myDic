@@ -11,7 +11,7 @@
 | Phase 1 | Taro + React + TypeScript + Mock Data | 已完成 |
 | Phase 2 | FastAPI + PostgreSQL + 真 CRUD + Relation Graph | 已完成 |
 | Phase 3 | XXAPI Dictionary + 豆包 AI | 进行中 |
-| Phase 4 | 微信登录 + 腾讯云部署 + HTTPS | 待开发 |
+| Phase 4 | 微信登录 + Cloudflare Workers + Hyperdrive + Neon + HTTPS | 方案已确定，待部署 |
 
 ## 核心能力
 
@@ -34,7 +34,8 @@
 - 后端：FastAPI、Pydantic 2、SQLAlchemy 2 async、Alembic
 - 数据库：PostgreSQL 16
 - 本地编排：Docker Compose
-- 目标部署：腾讯云 + Docker Compose + Caddy + HTTPS
+- 本地部署：Docker Compose + PostgreSQL
+- 生产部署：Cloudflare Python Workers + Hyperdrive + Neon PostgreSQL + Workers AI
 
 ## 项目结构
 
@@ -95,6 +96,7 @@ python -m pytest -q
 
 - [当前产品需求与开发实施文档（Phase 2 完成版）](个人英语表达知识网络微信小程序——V1.0%20产品需求与开发实施文档（Phase%202%20完成版）.md)
 - [后端 API 与运行说明](backend/README.md)
+- [Cloudflare Workers 部署说明](backend/CLOUDFLARE.md)
 - [小程序数据模式与运行说明](miniapp/README.md)
 
 当历史设计与当前文档冲突时，以“Phase 2 完成版”产品文档和已实现代码为准。

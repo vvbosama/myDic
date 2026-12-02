@@ -13,7 +13,7 @@ from app.config import get_settings
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Personal Expression Network API", version="0.2.0")
+app = FastAPI(title="Personal Expression Network API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -76,7 +76,7 @@ async def handle_unexpected_exception(request: Request, exc: Exception) -> JSONR
 
 @app.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "service": "personal-expression-network-api", "version": "0.3.0"}
 
 
 app.include_router(router)

@@ -35,7 +35,9 @@ python -m uvicorn app.main:app --reload
 - `GET /graph`：游标分页全局图，包括分页边界邻居和未收藏端点
 - `GET /graph/{expressionId}?hops=1|2`：一跳或两跳局部图，包括未收藏端点
 
-Phase 3 Provider 配置位于 `backend/.env`，字段模板见 `backend/.env.example`。`DOUBAO_API_KEY` 和 `DOUBAO_MODEL` 缺失时，AI 接口返回配置错误，不会把密钥暴露给小程序。`AI_DAILY_LIMIT` 默认是每个用户每天 30 次。
+Phase 3 Provider 配置位于 `backend/.env`，字段模板见 `backend/.env.example`。本地可使用豆包，Cloudflare Worker 默认使用 Workers AI GLM-4.7-Flash。`AI_DAILY_LIMIT` 默认是每个用户每天 30 次。
+
+Cloudflare Workers + Hyperdrive + Neon 部署说明见 [CLOUDFLARE.md](CLOUDFLARE.md)。
 
 错误响应固定包含 `code`、`message`、`details` 和 `requestId`；响应字段使用 camelCase，数据库字段使用 snake_case，时间使用带时区 ISO 8601。
 

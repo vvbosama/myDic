@@ -34,7 +34,7 @@ async def start_invocation(
         user_id=user.id,
         request_id=request_id,
         operation=operation,
-        provider="doubao",
+        provider=settings.ai_provider,
         status="running",
         input_chars=input_chars,
     )

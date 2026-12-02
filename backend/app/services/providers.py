@@ -84,21 +84,49 @@ async def lookup_dictionary(expression: str) -> DictionaryEntry:
         raise _provider_error("词典返回格式无法识别，请稍后重试") from exc
 
 
-def _require_ai_config() -> tuple[str, str, str]:
+_cloudflare_ai_binding = None
+
+
+def configure_cloudflare_ai(binding, model: str) -> None:
+    global _cloudflare_ai_binding
+    _cloudflare_ai_binding = (binding, model)
+
+
+def _require_doubao_config() -> tuple[str, str, str]:
     settings = get_settings()
-    if not settings.doubao_api_key or not settings.doubao_model:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="豆包 AI 尚未配置，请先设置 API Key 和模型")
-    return settings.doubao_api_base_url.rstrip("/"), settings.doubao_api_key, settings.doubao_model
+    if not settings.effective_doubao_api_key or not settings.doubao_model:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="豆包 AI 尚未配置，请先设置 ARK_API_KEY 和模型")
+    return settings.doubao_api_base_url.rstrip("/"), settings.effective_doubao_api_key, settings.doubao_model
 
 
 async def _chat(system: str, user: str) -> str:
-    base_url, api_key, model = _require_ai_config()
+    settings = get_settings()
+    if settings.ai_provider == "cloudflare-workers-ai":
+        if not _cloudflare_ai_binding:
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Cloudflare Workers AI 尚未绑定")
+        binding, model = _cloudflare_ai_binding
+        try:
+            result = await binding.run(model, {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]})
+            if isinstance(result, dict):
+                content = result.get("response") or result.get("content") or result.get("text")
+                if content:
+                    return str(content)
+            content = getattr(result, "response", None) or getattr(result, "content", None)
+            if content:
+                return str(content)
+            raise _provider_error("Cloudflare Workers AI 返回格式无法识别，请重试")
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise _provider_error("Cloudflare Workers AI 暂时不可用，请稍后重试") from exc
+
+    base_url, api_key, model = _require_doubao_config()
     try:
         async with httpx.AsyncClient(timeout=get_settings().provider_timeout_seconds) as client:
             response = await client.post(
                 f"{base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                json={"model": model, "temperature": 0.2, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+                json={"model": model, "temperature": 0.2, "response_format": {"type": "json_object"}, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
             )
     except httpx.HTTPError as exc:
         raise _provider_error("AI 服务暂时不可用，请稍后重试") from exc

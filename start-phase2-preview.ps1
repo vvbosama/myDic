@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Path $runtimeDir -Force | Out-Null
 function Test-ApiHealth {
   try {
     $response = Invoke-RestMethod -Uri $healthUrl -TimeoutSec 2
-    return $response.status -eq 'ok'
+    return $response.status -eq 'ok' -and $response.service -eq 'personal-expression-network-api'
   } catch {
     return $false
   }
@@ -59,6 +59,12 @@ if (-not $KeepApi -and (Test-Path -LiteralPath $apiPidPath)) {
   Remove-Item -LiteralPath $apiPidPath -Force -ErrorAction SilentlyContinue
 }
 if (-not (Test-ApiHealth)) {
+  $portOwner = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($portOwner) {
+    $ownerProcess = Get-Process -Id $portOwner.OwningProcess -ErrorAction SilentlyContinue
+    $ownerName = if ($ownerProcess) { $ownerProcess.ProcessName } else { '未知进程' }
+    throw "端口 8000 已被其他服务占用（PID $($portOwner.OwningProcess)，$ownerName）。请停止该服务后重新运行本脚本，或为本项目配置独立 API 端口。"
+  }
   $pythonPath = (Get-Command python -ErrorAction Stop).Source
   $apiProcess = Start-Process `
     -FilePath $pythonPath `
